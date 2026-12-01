@@ -85,12 +85,29 @@ for i = 1:nW
     d = find_xwav(W.site(i),W.file(i));
     assert(numel(d)==1,'file not found for %s',W.window(i));
     folder = strrep(d.folder,'\','/'); out = fullfile(work,char(W.window(i))); mkdir(out);
-    setenv('AG_DEPL',[folder(1:end-1) '*']); setenv('AG_OUT',out); setenv('AG_MASK',char(W.file(i)));
-    sg = W.start_segment(i); setenv('AG_SEG0',num2str(sg)); setenv('AG_SEG1',num2str(sg+blk-1));
+    setenv('AG_DEPL',[folder(1:end-1) '*']); setenv('AG_OUT',out); setenv('AG_MASK',d.name);   % the file's real name (results names can drop '.df100')
+    % The window is samples s1..s2 of the file (start_segment counts 150000-sample
+    % segments). The detector runs whole raw files: HARP raw files are 75 s, so the
+    % window is raw files sg..sg+3 exactly; MARP raw files (GA, SL, NPI, ...) are
+    % 750 s, so it runs the one or two raw files holding the window and only
+    % detections that overlap the window are kept.
+    sg = W.start_segment(i); s1 = (sg-1)*N + 1; s2 = s1 + blk*N - 1;
+    [~,rawDur] = readxwavhd(fullfile(d.folder,d.name));
+    e = [0; cumsum(round(rawDur(:)*fs))];             % raw file k holds samples e(k)+1 .. e(k+1)
+    r0 = find(e(2:end) >= s1,1); r1 = find(e(1:end-1) < s2,1,'last');
+    setenv('AG_SEG0',num2str(r0)); setenv('AG_SEG1',num2str(r1));
     evalc('ag_under_test');
-    m = dir(fullfile(out,'*','*.mat')); r = load(fullfile(m(1).folder,m(1).name));
-    s1 = (sg-1)*N + 1;
+    m = dir(fullfile(out,'*','*.mat'));
+    assert(~isempty(m),'the detector wrote no result for %s (%s)',W.window(i),d.name);
+    r = load(fullfile(m(1).folder,m(1).name));
     if isempty(r.allSmpPts), det = zeros(0,2); else, det = (r.allSmpPts - s1)/fs; end
+    keep = det(:,2) >= 0 & det(:,1) < blk*N/fs;      % all of them for HARP windows
+    if ~all(keep)
+        nk = numel(keep); det = det(keep,:);
+        for f = {'allCorrVal','allRmsDet','allRmsNBefore','allRmsNAfter','allPpDet','allPpNBefore','allPpNAfter','allDur','allTier'}
+            if isfield(r,f{1}) && size(r.(f{1}),1) == nk, r.(f{1}) = r.(f{1})(keep,:); end
+        end
+    end
 
     if W.status(i) == "no airguns" || W.status(i) == "unknown", shots = [];
     else, shots = P.time_s(P.window == W.window(i)); end
@@ -129,7 +146,7 @@ for i = 1:nW
 
     for k = 1:size(det,1), dets(end+1,:) = {W.window(i),det(k,1),det(k,2)}; end %#ok<AGROW>
     if isfield(r,'allCand') && ~isempty(r.allCand)       % every candidate the prototype considered, and what became of it
-        tc = r.allCand(:,1) - datenum(r.rawStart(sg,:))*86400;
+        tc = r.allCand(:,1) - (datenum(r.rawStart(r0,:))*86400 + (s1-1-e(r0))/fs);   % seconds from the window start
         for k = 1:numel(tc), cands(end+1,:) = [{W.window(i),tc(k)} num2cell(r.allCand(k,2:end))]; end %#ok<AGROW>
     end
 
