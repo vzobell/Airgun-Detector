@@ -61,6 +61,10 @@ The network was then run on every Gulf of Mexico HARP deployment and checked at 
 - **Windows where the network found nothing almost never held airguns**: 7 of 559 such windows had any.
 - Out-of-water time (deck tests, recovery) and instrument failures were removed before checking. Do the same before using results.
 
+The same windows were also run through the original cross-correlation detector. Each curve shows precision and recall as a detector's setting goes from strict to lenient; the dot is the setting in use (network threshold 0.40, original detector as written):
+
+![Precision vs recall of the network and the original detector at every Gulf of Mexico site](figures/precision_recall_by_site.png)
+
 ## Original (`xcorr_original/`)
 
 `xcorr_airgun_df100.m` processes each 75 s segment of an xwav:
