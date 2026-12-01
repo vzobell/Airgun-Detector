@@ -33,6 +33,34 @@ Things to know:
 - **Remove data with instrument noise or dropouts before running any detector**, or remove those periods from the results afterwards. None of the detectors was built to reject every kind of instrument noise.
 - **The network can count a later arrival (echo) of a shot** as a second shot when the two are more than 2.5 s apart.
 
+### The network at every Gulf of Mexico site
+
+The network was then run on every Gulf of Mexico HARP deployment and checked at each site. For each site, about 56 five-minute windows were drawn at random across all its deployments, spread over windows where the network found many, few or no shots. They were shuffled so the reviewer could not tell them apart, and every shot was marked by eye. Results are weighted back to the whole record. Ranges are 95% intervals.
+
+| Site | Windows | Shots marked | Precision (%) | Recall (%) |
+|---|---|---|---|---|
+| GC | 56 | 657 | 99.8 | 83 (75–92) |
+| MC | 80 | 793 | 99.8 | 93 (88–97) |
+| DC | 56 | 579 | 98.7 | 92 (85–97) |
+| DT | 56 | 540 | 98.3 | 95 (92–98) |
+| MP | 53 | 516 | 98.0 | 95 (91–97) |
+| AC | 55 | 664 | 99.2 | 80 (72–89) |
+| LC | 56 | 819 | 98.3 | 88 (82–93) |
+| MR | 56 | 576 | 99.7 | 95 (92–98) |
+| CE | 53 | 681 | 100.0 | 93 (90–97) |
+| SL | 80 | 802 | 98.0 | 94 (90–98) |
+| HH | 56 | 541 | 99.1 | 94 (89–97) |
+| EB | 52 | 536 | 90.4 | 44 (31–84) |
+| GA | 53 | 514 | 97.9 | 88 (73–99) |
+| RW array (pooled) | 53 | 584 | 97.7 | 97 (95–99) |
+| Y grid (pooled) | 56 | 635 | 99.0 | 94 (90–97) |
+| Single-deployment sites (pooled) | 80 | 1,022 | 98.9 | 84 (79–89) |
+
+- **Precision is 98% or more at every site except EB.**
+- **EB is the exception**: recall is low and uncertain. Check results there by eye before using them.
+- **Windows where the network found nothing almost never held airguns**: 7 of 559 such windows had any.
+- Out-of-water time (deck tests, recovery) and instrument failures were removed before checking. Do the same before using results.
+
 ## Original (`xcorr_original/`)
 
 `xcorr_airgun_df100.m` processes each 75 s segment of an xwav:

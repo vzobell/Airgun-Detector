@@ -87,6 +87,9 @@ def read_xwav_header(path):
     for i in range(n_raw):
         r = h[56 + 32 * i: 56 + 32 * (i + 1)]
         yr, mo, dy, hr, mi, sec, ticks, byte_loc, byte_len = struct.unpack("<6BHII", r[:16])
+        if not 1 <= mo <= 12 or yr == 0:  # blank or damaged entry (month 0, or year 2000) in the header: time unknown, skip it
+            print("    raw file %d of %d has no valid date, skipped: %s" % (i + 1, n_raw, os.path.basename(path)))
+            continue
         t = datetime.datetime(2000 + yr, mo, dy, hr, mi, sec) + datetime.timedelta(milliseconds=ticks)
         raws.append((t, byte_loc, byte_len))
     loc0 = raws[0][1]
@@ -154,17 +157,26 @@ def process_file(path, out_mat, models, thr, device, batch, model_name, segments
     if segments:
         raws = raws[segments[0] - 1: segments[0] - 1 + segments[1]]
     runs = continuous_runs(raws, fs)
-    smp, dn, pr = [], [], []
+    smp, dn, pr, bad = [], [], [], []
     with sf.SoundFile(path) as snd:
         for t0, first, n in runs:
             if n < MIN_RUN_S * fs:
                 continue
-            prob = run_probability(snd, first, n, models, device, batch)
+            try:
+                prob = run_probability(snd, first, n, models, device, batch)
+            except Exception as e:  # noqa: BLE001  damaged file: the header points past the audio
+                print("    %s: %.1f h from %s unreadable (%s), left out of effort" % (
+                    os.path.basename(path), n / fs / 3600, t0, e))
+                bad.append((first, first + n))
+                continue
             for ts in model.pick(prob, thr):
                 k = int(round(ts / model.HOP_S))
                 smp.append(first + k * HOP + 1)
                 dn.append(datenum(t0 + datetime.timedelta(seconds=float(ts))))
                 pr.append(float(prob[k]))
+    if bad:                                          # unreadable stretches are not recording effort
+        all_raws = [r for r in all_raws if not any(a <= r["first"] < b for a, b in bad)]
+        runs = [r for r in runs if not any(a <= r[1] < b for a, b in bad)]
     n = len(smp)
     col = lambda v: np.asarray(v, dtype=float).reshape(-1, 1)
     blank = np.full((n, 1), np.nan) if n else np.zeros((0, 0))
